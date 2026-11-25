@@ -148,27 +148,33 @@ carry docstrings.
 Until #5: emit a single `"200": {"description": "Successful response"}` with
 no schema. Document this as a known limitation in the generated `info`.
 
-## Serving (opt-in, phase 2+)
+## Serving (opt-in)
 
-A helper that registers routes on a server the user explicitly calls:
+A helper that registers a route on a server the user explicitly calls.
+Phase 2 ships the spec route only; the docs UI (`docs_path`) is phase 3.
 
 ```python
 def serve(
     server: Server,
     *,
     spec_path: str = "/openapi.json",
-    docs_path: str | None = "/docs",
-    **generate_kwargs,
+    **generate_kwargs,          # title, version, description
 ) -> Server:
-    """Register spec (and optionally a docs UI) routes on `server`."""
+    """Register a GET spec_path route serving the OpenAPI document."""
 ```
 
-- Adds a `GET spec_path` route returning the generated dict as JSON.
-- `docs_path` (phase 3) serves a minimal HTML page pointing a CDN-hosted
-  Swagger UI / Redoc at `spec_path`; `None` disables it.
+- Adds a `GET spec_path` route returning the generated dict, which meander
+  serializes as `application/json` (a dict result auto-serializes; see
+  `formatter.py`).
+- Generated **per request**, so routes added after `serve()` are reflected.
+- The spec route excludes **itself** from the document: its handler carries
+  an `openapi_exclude = True` attribute, and `_add_route` skips any handler
+  so flagged. (Reusable for other meta routes, e.g. health checks.)
 - **Never auto-registered.** The user opts in by calling `serve`, so there is
-  no risk of colliding with an existing `/docs` or `/openapi.json` route and
-  no surprise exposure of the API surface.
+  no risk of colliding with an existing `/openapi.json` route and no
+  surprise exposure of the API surface.
+- Phase 3: a `docs_path` HTML page pointing a CDN-hosted Swagger UI / Redoc
+  at `spec_path`.
 
 ## Backward compatibility
 
@@ -219,8 +225,8 @@ Micro-tests only (mock nothing external — there is nothing external):
 
 ## Phasing
 
-1. `generate(servers) -> dict` + micro-tests. Library-only, zero runtime
-   impact.
-2. `serve(server, spec_path=...)` opt-in route for `/openapi.json`.
+1. DONE — `generate(servers) -> dict` + micro-tests. Library-only, zero
+   runtime impact.
+2. DONE — `serve(server, spec_path=...)` opt-in route for `/openapi.json`.
 3. `docs_path` Swagger UI / Redoc page.
 4. (With #5) real response schemas and `$ref` component reuse.

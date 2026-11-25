@@ -176,3 +176,45 @@ def test_multiple_servers_combine():
     two.add_route(r"/b", lambda: "b")
     paths = openapi.generate([one, two])["paths"]
     assert "/a" in paths and "/b" in paths
+
+
+# --- serve() (phase 2) ----------------------------------------------------
+
+
+def test_serve_registers_spec_route():
+    server = make_server()
+    openapi.serve(server)
+    endpoint = server.router("/openapi.json", "GET")
+    assert endpoint is not None
+    spec = endpoint.handler()
+    assert spec["openapi"] == "3.1.0"
+
+
+def test_serve_reflects_routes_added_after():
+    server = make_server()
+    openapi.serve(server)
+    server.add_route(r"/late", get_item)  # added after serve()
+    spec = server.router("/openapi.json", "GET").handler()
+    assert "/late" in spec["paths"]
+
+
+def test_serve_excludes_its_own_route():
+    server = make_server()
+    server.add_route(r"/real", search)
+    openapi.serve(server)
+    spec = server.router("/openapi.json", "GET").handler()
+    assert "/real" in spec["paths"]
+    assert "/openapi.json" not in spec["paths"]
+
+
+def test_serve_custom_path_and_kwargs():
+    server = make_server()
+    openapi.serve(server, spec_path="/spec", title="Custom")
+    assert server.router("/openapi.json", "GET") is None
+    spec = server.router("/spec", "GET").handler()
+    assert spec["info"]["title"] == "Custom"
+
+
+def test_serve_returns_server_for_chaining():
+    server = make_server()
+    assert openapi.serve(server) is server

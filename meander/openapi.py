@@ -53,6 +53,33 @@ def generate(
     return {"openapi": OPENAPI_VERSION, "info": info, "paths": paths}
 
 
+def serve(
+    server: Server,
+    *,
+    spec_path: str = "/openapi.json",
+    **generate_kwargs,
+) -> Server:
+    """Register a route on `server` that serves its OpenAPI document.
+
+    server - the Server to add the spec route to
+    spec_path - the resource path to serve the document from
+    generate_kwargs - forwarded to generate (title, version, description)
+
+    The document is generated per request, so routes added after this call
+    are reflected. The spec route itself is excluded from the document.
+    Opt-in: nothing is registered unless this function is called. Returns the
+    server for chaining.
+    """
+
+    def openapi_spec() -> dict:
+        """Return this server's OpenAPI 3.1 document."""
+        return generate(server, **generate_kwargs)
+
+    openapi_spec.openapi_exclude = True
+    server.add_route(spec_path, openapi_spec, method="GET")
+    return server
+
+
 def _package_version() -> str:
     """Return meander's installed version, or a placeholder if unknown."""
     try:
@@ -64,6 +91,8 @@ def _package_version() -> str:
 def _add_route(paths: dict, route) -> None:
     """Translate one Route into an operation and merge it into paths."""
     handler = route.handler
+    if getattr(handler, "openapi_exclude", False):
+        return
     params = annotate.get_params(handler)
     num_groups = route.resource.groups
 

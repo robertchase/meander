@@ -12,6 +12,9 @@ dependencies = [
 [tool.setuptools.package-data]
 meander = ["py.typed"]
 
+[tool.setuptools.packages.find]
+include = ["meander*"]
+
 [tool.ruff]
 target-version = "py312"
 
